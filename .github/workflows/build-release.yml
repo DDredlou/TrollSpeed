@@ -57,20 +57,16 @@ jobs:
           cd $GITHUB_WORKSPACE/TrollSpeed
           ./gen-control.sh
           ./build.sh
-          THEOS_PACKAGE_SCHEME=roothide FINALPACKAGE=1 gmake clean package
-          THEOS_PACKAGE_SCHEME=rootless FINALPACKAGE=1 gmake clean package
       - name: Collect symbols
         run: |
           cd $GITHUB_WORKSPACE/TrollSpeed
-          find .theos/obj -name "*.dSYM" -print | zip -r packages/TrollSpeed_${{ env.PKG_VERSION }}_symbols.zip -@
+          find TrollSpeed.xcarchive -name "*.dSYM" -print | zip -r packages/TrollSpeed_${{ env.PKG_VERSION }}_symbols.zip -@ || true
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
         with:
           name: TrollSpeed_${{ env.PKG_VERSION }}
           path: |
-            TrollSpeed/packages/TrollSpeed_*.tipa
-            TrollSpeed/packages/TrollSpeed+AppIntents16_*.tipa
-            TrollSpeed/packages/ch.xxtou.hudapp.jb_*.deb
+            TrollSpeed/packages/*.tipa
       - name: Upload symbols
         uses: actions/upload-artifact@v4
         with:
