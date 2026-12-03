@@ -1,0 +1,200 @@
+/* formattedSpeed */
+"%.0f KB" = "%.0f KB";
+
+/* formattedSpeed */
+"%.0f Kb" = "%.0f Kb";
+
+/* formattedSpeed */
+"%.0f Kb/s" = "%.0f Kb/s";
+
+/* formattedSpeed */
+"%.0f KB/s" = "%.0f KB/s";
+
+/* formattedSpeed */
+"%.2f GB" = "%.2f GB";
+
+/* formattedSpeed */
+"%.2f Gb" = "%.2f Gb";
+
+/* formattedSpeed */
+"%.2f GB/s" = "%.2f GB/s";
+
+/* formattedSpeed */
+"%.2f Gb/s" = "%.2f Gb/s";
+
+/* formattedSpeed */
+"%.2f MB" = "%.2f MB";
+
+/* formattedSpeed */
+"%.2f Mb" = "%.2f Mb";
+
+/* formattedSpeed */
+"%.2f MB/s" = "%.2f MB/s";
+
+/* formattedSpeed */
+"%.2f Mb/s" = "%.2f Mb/s";
+
+/* formattedSpeed */
+"0 KB" = "0 KB";
+
+/* formattedSpeed */
+"0 Kb" = "0 Kb";
+
+/* formattedSpeed */
+"0 Kb/s" = "0 Kb/s";
+
+/* formattedSpeed */
+"0 KB/s" = "0 KB/s";
+
+/* No comment provided by engineer. */
+"Activate the network speed HUD." = "Activate the network speed HUD.";
+
+/* No comment provided by engineer. */
+"Appearance" = "Appearance";
+
+/* No comment provided by engineer. */
+"b/s" = "b/s";
+
+/* No comment provided by engineer. */
+"B/s" = "B/s";
+
+/* No comment provided by engineer. */
+"Choose an action below." = "Choose an action below.";
+
+/* No comment provided by engineer. */
+"Classic" = "Classic";
+
+/* No comment provided by engineer. */
+"Deactivate the network speed HUD." = "Deactivate the network speed HUD.";
+
+/* No comment provided by engineer. */
+"Developer Area" = "Developer Area";
+
+/* No comment provided by engineer. */
+"Dismiss" = "Dismiss";
+
+/* No comment provided by engineer. */
+"Display Mode" = "Display Mode";
+
+/* No comment provided by engineer. */
+"Exit HUD" = "Exit HUD";
+
+/* No comment provided by engineer. */
+"Follow" = "Follow";
+
+/* No comment provided by engineer. */
+"FPS" = "FPS";
+
+/* No comment provided by engineer. */
+"Hide" = "Hide";
+
+/* No comment provided by engineer. */
+"Hide @snapshot" = "Hide @snapshot";
+
+/* No comment provided by engineer. */
+"Incoming Only" = "Incoming Only";
+
+/* No comment provided by engineer. */
+"Inverted" = "Inverted";
+
+/* No comment provided by engineer. */
+"Keep In-place" = "Keep In-place";
+
+/* No comment provided by engineer. */
+"Landscape" = "Landscape";
+
+/* No comment provided by engineer. */
+"Large" = "Large";
+
+/* No comment provided by engineer. */
+"Made with ♥ by @GITHUB@Lessica and @GITHUB@jmpews\nTranslation @TRANSLATION@" = "Made with ♥ by @GITHUB@Lessica and @GITHUB@jmpews";
+
+/* No comment provided by engineer. */
+"Memory Pressure" = "Memory Pressure";
+
+/* No comment provided by engineer. */
+"OFF" = "OFF";
+
+/* No comment provided by engineer. */
+"ON" = "ON";
+
+/* No comment provided by engineer. */
+"Open HUD" = "Open HUD";
+
+/* No comment provided by engineer. */
+"Pass-through" = "Pass-through";
+
+/* No comment provided by engineer. */
+"Prefixes" = "Prefixes";
+
+/* No comment provided by engineer. */
+"Re-open to apply" = "Re-open to apply";
+
+/* No comment provided by engineer. */
+"Reset Settings" = "Reset Settings";
+
+/* No comment provided by engineer. */
+"Settings" = "Settings";
+
+/* No comment provided by engineer. */
+"Size" = "Size";
+
+/* No comment provided by engineer. */
+"Speed" = "Speed";
+
+/* No comment provided by engineer. */
+"Standard" = "Standard";
+
+/* No comment provided by engineer. */
+"Tap that button on the center again,\nto toggle ON/OFF “Dynamic Island” mode." = "Tap that button on the center again,\nto toggle ON/OFF “Dynamic Island” mode.";
+
+/* No comment provided by engineer. */
+"Toggle HUD" = "Toggle HUD";
+
+/* No comment provided by engineer. */
+"Toggle the network speed HUD." = "Toggle the network speed HUD.";
+
+/* No comment provided by engineer. */
+"Unit" = "Unit";
+
+/* No comment provided by engineer. */
+"Utility" = "Utility";
+
+/* No comment provided by engineer. */
+"You can quit this app now.\nThe HUD will persist on your screen." = "You can quit this app now.\nThe HUD will persist on your screen.";
+
+/* No comment provided by engineer. */
+"↑↓" = "↑↓";
+
+/* No comment provided by engineer. */
+"▲▼" = "▲▼";
+
+/* Cellular stats */
+"Today %@" = "Today %@";
+"Data Usage" = "Data Usage";
+"Cellular Data" = "Cellular Data";
+"Today" = "Today";
+"This Month" = "This Month";
+"Reset" = "Reset";
+"Monthly Data Limit" = "Monthly Data Limit";
+"Limit (MB)" = "Limit (MB)";
+"Save" = "Save";
+"Limit is off." = "Limit is off.";
+"Used %@ of %@. Limit reached — cellular data was turned off. Turn it back on in Settings > Cellular." = "Used %@ of %@. Limit reached — cellular data was turned off. Turn it back on in Settings > Cellular.";
+"Used %@ of %@. Over limit — cellular data will be turned off while the HUD is running." = "Used %@ of %@. Over limit — cellular data will be turned off while the HUD is running.";
+"Used %@ of %@ · %@ left" = "Used %@ of %@ · %@ left";
+"Statistics accumulate while the HUD is running (including when the screen is locked). When the monthly limit is reached, cellular data is turned off once; turn it back on manually in Settings > Cellular. Resetting the month or changing the limit re-arms the switch." = "Statistics accumulate while the HUD is running (including when the screen is locked). When the monthly limit is reached, cellular data is turned off once; turn it back on manually in Settings > Cellular. Resetting the month or changing the limit re-arms the switch.";
+"Invalid Limit" = "Invalid Limit";
+"Please enter a limit greater than 0 MB, or turn the limit off." = "Please enter a limit greater than 0 MB, or turn the limit off.";
+"OK" = "OK";
+"Reset Today's Usage?" = "Reset Today's Usage?";
+"Reset This Month's Usage?" = "Reset This Month's Usage?";
+"This cannot be undone." = "This cannot be undone.";
+"Cancel" = "Cancel";
+
+"Daily Data Limit" = "Daily Data Limit";
+"Limit (e.g. 5G, 512M)" = "Limit (e.g. 5G, 512M, bare number = MB)";
+"Today Used" = "Today Used";
+"Today Left" = "Today Left";
+"Month Used" = "Month Used";
+"Month Left" = "Month Left";
