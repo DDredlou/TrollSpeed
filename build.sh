@@ -1,4 +1,5 @@
 #!/bin/sh
+set -o pipefail
 
 # This script is used to build the TrollSpeed app and create a tipa file with Xcode.
 
@@ -28,7 +29,7 @@ xcodebuild clean build archive \
 -archivePath TrollSpeed \
 CODE_SIGNING_ALLOWED=NO \
 IPHONEOS_DEPLOYMENT_TARGET=14.0 \
-THEOS="$THEOS" | xcpretty
+THEOS="$THEOS" 2>&1 | tee /tmp/xcodebuild.log | xcpretty || { echo "==== BUILD ERRORS ===="; grep -nE "error:" /tmp/xcodebuild.log | head -40; exit 1; }
 
 chmod 0644 Resources/Info.plist
 cp supports/entitlements.plist TrollSpeed.xcarchive/Products
