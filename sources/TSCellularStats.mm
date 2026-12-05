@@ -6,9 +6,19 @@
 //
 
 #import <notify.h>
-#import <ifaddrs.h>
 #import <net/if.h>
+#import <sys/socket.h>
+#import <sys/sysctl.h>
+#import <stdlib.h>
+#import <string.h>
 #import <dlfcn.h>
+
+#ifndef NET_RT_IFLIST2
+#define NET_RT_IFLIST2 6
+#endif
+#ifndef RTM_IFINFO2
+#define RTM_IFINFO2 0x12
+#endif
 
 #import "TSCellularStats.h"
 
@@ -88,31 +98,44 @@ static NSString *TSCurrentMonthKey(void)
     return [formatter stringFromDate:[NSDate date]];
 }
 
-/// Sum counters of the primary cellular data interface (pdp_ip0) only.
-/// IMS/signaling bearers (pdp_ip1+) keep passing traffic even when cellular
-/// data is switched off, so they are excluded to avoid phantom usage.
+/// Read the 64-bit counters of the primary cellular data interface (pdp_ip0)
+/// via sysctl(NET_RT_IFLIST2). IMS/signaling bearers (pdp_ip1+) keep passing
+/// traffic even when cellular data is switched off, so they are excluded to
+/// avoid phantom usage. if_data64 counters cannot wrap in practice, so the
+/// legacy 32-bit wrap guard is unnecessary.
 static NSMutableDictionary<NSString *, NSValue *> *TSSampleCellularCounters(void)
 {
     NSMutableDictionary<NSString *, NSValue *> *result = [NSMutableDictionary dictionary];
-    struct ifaddrs *ifa_list = NULL;
-    if (getifaddrs(&ifa_list) == -1) return result;
 
-    for (struct ifaddrs *ifa = ifa_list; ifa; ifa = ifa->ifa_next)
-    {
-        if (ifa->ifa_name == NULL || ifa->ifa_addr == NULL || ifa->ifa_data == NULL)
-            continue;
-        if (AF_LINK != ifa->ifa_addr->sa_family)
-            continue;
-        if (strcmp(ifa->ifa_name, "pdp_ip0"))
-            continue;
+    int mib[6] = { CTL_NET, PF_ROUTE, 0, 0, NET_RT_IFLIST2, 0 };
+    size_t len = 0;
+    if (sysctl(mib, 6, NULL, &len, NULL, 0) != 0 || len == 0) return result;
 
-        struct if_data *if_data = (struct if_data *)ifa->ifa_data;
-        uint64_t pair[2] = { if_data->ifi_ibytes, if_data->ifi_obytes };
-        NSString *name = [NSString stringWithUTF8String:ifa->ifa_name];
-        [result setObject:[NSValue valueWithBytes:pair objCType:@encode(uint64_t[2])] forKey:name];
+    char *buf = (char *)malloc(len);
+    if (!buf) return result;
+    if (sysctl(mib, 6, buf, &len, NULL, 0) != 0) {
+        free(buf);
+        return result;
     }
 
-    freeifaddrs(ifa_list);
+    char *end = buf + len;
+    for (char *ptr = buf; ptr + sizeof(struct if_msghdr) <= end; ) {
+        struct if_msghdr *ifm = (struct if_msghdr *)ptr;
+        if (ifm->ifm_msglen == 0) break;
+        if (ifm->ifm_type == RTM_IFINFO2) {
+            struct if_msghdr2 *ifm2 = (struct if_msghdr2 *)ifm;
+            char name[IFNAMSIZ] = { 0 };
+            if (if_indextoname(ifm2->ifm_index, name) != NULL && strcmp(name, "pdp_ip0") == 0) {
+                uint64_t pair[2] = { ifm2->ifm_data.ifi_ibytes, ifm2->ifm_data.ifi_obytes };
+                [result setObject:[NSValue valueWithBytes:pair objCType:@encode(uint64_t[2])]
+                           forKey:[NSString stringWithUTF8String:name]];
+                break;
+            }
+        }
+        ptr += ifm->ifm_msglen;
+    }
+    free(buf);
+
     return result;
 }
 
