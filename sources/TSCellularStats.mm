@@ -118,7 +118,7 @@ static BOOL TSSampleIfData64(const char *want, TSIfSample *out)
     size_t len = 0;
     if (sysctl(mib, 6, NULL, &len, NULL, 0) != 0 || len == 0) return NO;
 
-    char *buf = malloc(len);
+    char *buf = (char *)malloc(len);
     if (!buf) return NO;
     if (sysctl(mib, 6, buf, &len, NULL, 0) != 0) {
         free(buf);
