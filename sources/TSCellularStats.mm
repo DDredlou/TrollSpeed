@@ -364,6 +364,21 @@ static uint64_t TSDelta(uint64_t prev, uint64_t cur, BOOL wide, BOOL sameInterfa
         }
         _baselines = current;
 
+        /* Record which counter path produced this sample: 1 = if_data64 (64-bit),
+           0 = legacy getifaddrs fallback. Only stored when it actually changes,
+           so an idle device never forces an extra write. */
+        NSValue *latestValue = [current objectForKey:@"pdp_ip0"];
+        if (latestValue) {
+            TSIfSample latest = { 0 };
+            [latestValue getValue:&latest];
+            NSNumber *recorded = [_stats objectForKey:@"lastSampleWide"];
+            NSNumber *nowWide = @(latest.wide ? 1 : 0);
+            if (!recorded || ![recorded isEqualToNumber:nowWide]) {
+                [_stats setObject:nowWide forKey:@"lastSampleWide"];
+                _dirty = YES;
+            }
+        }
+
         if (delta > 0) {
             uint64_t day = [self todayBytes] + delta;
             uint64_t month = [self monthBytes] + delta;
