@@ -19,7 +19,7 @@
 #define HUD_TRANSITION_DURATION 0.25
 
 static BOOL _gShouldToggleHUDAfterLaunch = NO;
-static const CGFloat _gTopButtonConstraintsConstantCompact = 46.f;
+static const CGFloat _gTopButtonConstraintsConstantCompact = 16.f;
 static const CGFloat _gTopButtonConstraintsConstantRegular = 28.f;
 static const CGFloat _gTopButtonConstraintsConstantRegularPad = 46.f;
 static const CGFloat _gAuthorLabelBottomConstraintConstantCompact = -20.f;
@@ -87,6 +87,9 @@ static double TSParseQuotaMB(NSString *text)
     NSLayoutConstraint *_topRightConstraint;
     NSLayoutConstraint *_topCenterConstraint;
     NSLayoutConstraint *_authorLabelBottomConstraint;
+    NSLayoutConstraint *_mainButtonCenterYConstraint;
+    NSLayoutConstraint *_usageChipRowBottomConstraint;   // regular: above the HUD button
+    NSLayoutConstraint *_usageChipRowTopConstraint;      // compact: below the HUD button
     BOOL _isRemoteHUDActive;
     HUDRootViewController *_localHUDRootViewController;  // Only for debugging
     UIImpactFeedbackGenerator *_impactFeedbackGenerator;
@@ -247,9 +250,10 @@ static double TSParseQuotaMB(NSString *text)
     [self.backgroundView addSubview:_mainButton];
 
     [_mainButton setTranslatesAutoresizingMaskIntoConstraints:NO];
+    _mainButtonCenterYConstraint = [_mainButton.centerYAnchor constraintEqualToAnchor:self.backgroundView.centerYAnchor constant:-160];
     [NSLayoutConstraint activateConstraints:@[
         [_mainButton.centerXAnchor constraintEqualToAnchor:safeArea.centerXAnchor],
-        [_mainButton.centerYAnchor constraintEqualToAnchor:self.backgroundView.centerYAnchor constant:-160],
+        _mainButtonCenterYConstraint,
     ]];
 
     /* Four independent usage-item toggles, one row above the HUD button. */
@@ -265,10 +269,16 @@ static double TSParseQuotaMB(NSString *text)
     _usageChipRow.spacing = 6;
     _usageChipRow.translatesAutoresizingMaskIntoConstraints = NO;
     [self.backgroundView addSubview:_usageChipRow];
+    /* Two mutually exclusive anchors: above the HUD button in portrait, below it
+       in compact height so the row never gets pushed off-screen. */
+    _usageChipRowBottomConstraint = [_usageChipRow.bottomAnchor constraintEqualToAnchor:_mainButton.topAnchor constant:-12];
+    _usageChipRowTopConstraint = [_usageChipRow.topAnchor constraintEqualToAnchor:_mainButton.bottomAnchor constant:12];
+    _usageChipRowTopConstraint.active = NO;
     [NSLayoutConstraint activateConstraints:@[
         [_usageChipRow.leadingAnchor constraintEqualToAnchor:safeArea.leadingAnchor constant:20],
         [_usageChipRow.trailingAnchor constraintEqualToAnchor:safeArea.trailingAnchor constant:-20],
-        [_usageChipRow.bottomAnchor constraintEqualToAnchor:_mainButton.topAnchor constant:-12],
+        _usageChipRowBottomConstraint,
+        [_usageChipRow.bottomAnchor constraintLessThanOrEqualToAnchor:safeArea.bottomAnchor constant:-8],
     ]];
     [self reloadUsageChipState];
 
@@ -966,6 +976,11 @@ static double TSParseQuotaMB(NSString *text)
         [_statsScrollView setHidden:YES];
         [_statsPanel setHidden:YES];
         [_authorLabelBottomConstraint setConstant:_gAuthorLabelBottomConstraintConstantCompact];
+        /* Landscape phone: center the HUD button and move the usage row below it,
+           otherwise the button overlaps the arrow buttons and the row is off-screen. */
+        [_mainButtonCenterYConstraint setConstant:0];
+        _usageChipRowBottomConstraint.active = NO;
+        _usageChipRowTopConstraint.active = YES;
         [_topLeftConstraint setConstant:topConstant];
         [_topRightConstraint setConstant:topConstant];
         [_topCenterConstraint setConstant:topConstant];
@@ -975,6 +990,9 @@ static double TSParseQuotaMB(NSString *text)
         [_statsScrollView setHidden:NO];
         [_statsPanel setHidden:NO];
         [_authorLabelBottomConstraint setConstant:_gAuthorLabelBottomConstraintConstantRegular];
+        [_mainButtonCenterYConstraint setConstant:-160];
+        _usageChipRowTopConstraint.active = NO;
+        _usageChipRowBottomConstraint.active = YES;
         [_topLeftConstraint setConstant:topConstant];
         [_topRightConstraint setConstant:topConstant];
         [_topCenterConstraint setConstant:topConstant];
