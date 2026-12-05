@@ -27,7 +27,7 @@ xcodebuild clean build archive \
 -destination 'generic/platform=iOS' \
 -archivePath TrollSpeed \
 CODE_SIGNING_ALLOWED=NO \
-IPHONEOS_DEPLOYMENT_TARGET=16.0 \
+IPHONEOS_DEPLOYMENT_TARGET=14.0 \
 THEOS="$THEOS" | xcpretty
 
 chmod 0644 Resources/Info.plist
@@ -42,4 +42,4 @@ chmod 0644 Payload/TrollSpeed.app/Info.plist
 zip -qr TrollSpeed.tipa Payload
 cd - || exit
 mkdir -p packages
-mv TrollSpeed.xcarchive/Products/TrollSpeed.tipa packages/TrollSpeed+AppIntents16_$VERSION.tipa
+mv TrollSpeed.xcarchive/Products/TrollSpeed.tipa packages/TrollSpeed_$VERSION.tipa
