@@ -11,6 +11,10 @@
 		CC654E0F2DABD9C200D54F83 /* ActivateHUDIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC8DDA8E2B654DC8001C7C9E /* ActivateHUDIntent.swift */; };
 		CC654E102DABD9C200D54F83 /* TSSettingsIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9130A62B62A33A006E3280 /* TSSettingsIndex.swift */; };
 		CC654E112DABD9C200D54F83 /* HUDHelper.mm in Sources */ = {isa = PBXBuildFile; fileRef = CC711D1E2B5BF5C6007235A6 /* HUDHelper.mm */; };
+		DD10000000000000000000B1 /* TSCellularStats.mm in Sources */ = {isa = PBXBuildFile; fileRef = DD10000000000000000000A1 /* TSCellularStats.mm */; };
+		DD10000000000000000000B2 /* TSCellularStats.mm in Sources */ = {isa = PBXBuildFile; fileRef = DD10000000000000000000A1 /* TSCellularStats.mm */; };
+		DD10000000000000000000B3 /* TSStatsViewController.mm in Sources */ = {isa = PBXBuildFile; fileRef = DD10000000000000000000A2 /* TSStatsViewController.mm */; };
+		DD10000000000000000000B4 /* TSStatsViewController.mm in Sources */ = {isa = PBXBuildFile; fileRef = DD10000000000000000000A2 /* TSStatsViewController.mm */; };
 		CC654E122DABD9C200D54F83 /* SPLarkPresentingAnimationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC711D312B5BF5C6007235A6 /* SPLarkPresentingAnimationController.swift */; };
 		CC654E132DABD9C200D54F83 /* SPLarkDismissingAnimationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC711D372B5BF5C6007235A6 /* SPLarkDismissingAnimationController.swift */; };
 		CC654E142DABD9C200D54F83 /* HUDBackdropView.mm in Sources */ = {isa = PBXBuildFile; fileRef = CC9130A22B616C18006E3280 /* HUDBackdropView.mm */; };
@@ -41,7 +45,7 @@
 		CC654E2D2DABD9C200D54F83 /* SPLarkTransitioningDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC711D382B5BF5C6007235A6 /* SPLarkTransitioningDelegate.swift */; };
 		CC654E2E2DABD9C200D54F83 /* SPLarkSettingsCollectionViewCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC711D322B5BF5C6007235A6 /* SPLarkSettingsCollectionViewCell.swift */; };
 		CC654E2F2DABD9C200D54F83 /* HUDMainWindow.mm in Sources */ = {isa = PBXBuildFile; fileRef = CC711D202B5BF5C6007235A6 /* HUDMainWindow.mm */; };
-		CC654E332DABD9C200D54F83 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CC8DDA982B66318E001C7C9E /* AppIntents.framework */; settings = {ATTRIBUTES = (Required, ); }; };
+		CC654E332DABD9C200D54F83 /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CC8DDA982B66318E001C7C9E /* AppIntents.framework */; settings = {ATTRIBUTES = (Weak, ); }; };
 		CC654E362DABD9C200D54F83 /* BackBoardServices.Sim.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = CC654E072DABD95200D54F83 /* BackBoardServices.Sim.tbd */; };
 		CC654E372DABD9C200D54F83 /* IOKit.Sim.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = CC654E052DABD94A00D54F83 /* IOKit.Sim.tbd */; };
 		CC654E392DABD9C200D54F83 /* AssertionServices.Sim.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = CC654E032DABD94300D54F83 /* AssertionServices.Sim.tbd */; };
@@ -91,7 +95,7 @@
 		CC8DDA8F2B654DC8001C7C9E /* ActivateHUDIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC8DDA8E2B654DC8001C7C9E /* ActivateHUDIntent.swift */; };
 		CC8DDA922B655156001C7C9E /* DeactivateHUDIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC8DDA912B655156001C7C9E /* DeactivateHUDIntent.swift */; };
 		CC8DDA952B6551C7001C7C9E /* ToggleHUDIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC8DDA942B655183001C7C9E /* ToggleHUDIntent.swift */; };
-		CC8DDA9A2B6631DC001C7C9E /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CC8DDA982B66318E001C7C9E /* AppIntents.framework */; settings = {ATTRIBUTES = (Required, ); }; };
+		CC8DDA9A2B6631DC001C7C9E /* AppIntents.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CC8DDA982B66318E001C7C9E /* AppIntents.framework */; settings = {ATTRIBUTES = (Weak, ); }; };
 		CC91309E2B616541006E3280 /* HUDBackdropLabel.mm in Sources */ = {isa = PBXBuildFile; fileRef = CC91309D2B616541006E3280 /* HUDBackdropLabel.mm */; };
 		CC9130A32B616C18006E3280 /* HUDBackdropView.mm in Sources */ = {isa = PBXBuildFile; fileRef = CC9130A22B616C18006E3280 /* HUDBackdropView.mm */; };
 		CC9130A72B62A33A006E3280 /* TSSettingsIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9130A62B62A33A006E3280 /* TSSettingsIndex.swift */; };
@@ -110,6 +114,10 @@
 		CC711D012B5BF550007235A6 /* TrollSpeed.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TrollSpeed.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		CC711D102B5BF551007235A6 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		CC711D1E2B5BF5C6007235A6 /* HUDHelper.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = HUDHelper.mm; sourceTree = "<group>"; };
+		DD10000000000000000000A1 /* TSCellularStats.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = TSCellularStats.mm; sourceTree = "<group>"; };
+		DD10000000000000000000A2 /* TSStatsViewController.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = TSStatsViewController.mm; sourceTree = "<group>"; };
+		DD10000000000000000000A3 /* TSCellularStats.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSCellularStats.h; sourceTree = "<group>"; };
+		DD10000000000000000000A4 /* TSStatsViewController.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TSStatsViewController.h; sourceTree = "<group>"; };
 		CC711D1F2B5BF5C6007235A6 /* RootViewController.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = RootViewController.mm; sourceTree = "<group>"; };
 		CC711D202B5BF5C6007235A6 /* HUDMainWindow.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = HUDMainWindow.mm; sourceTree = "<group>"; };
 		CC711D212B5BF5C6007235A6 /* HUDPresetPosition.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = HUDPresetPosition.h; sourceTree = "<group>"; };
@@ -300,6 +308,10 @@
 				CC711D2E2B5BF5C6007235A6 /* MainButton.mm */,
 				CC711D3E2B5BF5C6007235A6 /* RootViewController.h */,
 				CC711D1F2B5BF5C6007235A6 /* RootViewController.mm */,
+				DD10000000000000000000A3 /* TSCellularStats.h */,
+				DD10000000000000000000A1 /* TSCellularStats.mm */,
+				DD10000000000000000000A4 /* TSStatsViewController.h */,
+				DD10000000000000000000A2 /* TSStatsViewController.mm */,
 				CC711D232B5BF5C6007235A6 /* TSEventFetcher.h */,
 				CC711D472B5BF5C6007235A6 /* TSEventFetcher.mm */,
 				CC9130A62B62A33A006E3280 /* TSSettingsIndex.swift */,
@@ -536,6 +548,8 @@
 				CC654E1E2DABD9C200D54F83 /* MainApplication.mm in Sources */,
 				CC654E1F2DABD9C200D54F83 /* ToggleHUDIntent.swift in Sources */,
 				CC654E202DABD9C200D54F83 /* RootViewController.mm in Sources */,
+				DD10000000000000000000B1 /* TSCellularStats.mm in Sources */,
+				DD10000000000000000000B3 /* TSStatsViewController.mm in Sources */,
 				CC654E212DABD9C200D54F83 /* ScreenshotInvisibleContainer.swift in Sources */,
 				CC654E222DABD9C200D54F83 /* ScreenshotInvincibleContainerProtocol.swift in Sources */,
 				CC654E232DABD9C200D54F83 /* SPLarkController.swift in Sources */,
@@ -576,6 +590,8 @@
 				CC711D5F2B5BF5C6007235A6 /* MainApplication.mm in Sources */,
 				CC8DDA952B6551C7001C7C9E /* ToggleHUDIntent.swift in Sources */,
 				CC711D4B2B5BF5C6007235A6 /* RootViewController.mm in Sources */,
+				DD10000000000000000000B2 /* TSCellularStats.mm in Sources */,
+				DD10000000000000000000B4 /* TSStatsViewController.mm in Sources */,
 				CC711D5C2B5BF5C6007235A6 /* ScreenshotInvisibleContainer.swift in Sources */,
 				CC711D5D2B5BF5C6007235A6 /* ScreenshotInvincibleContainerProtocol.swift in Sources */,
 				CC711D562B5BF5C6007235A6 /* SPLarkController.swift in Sources */,

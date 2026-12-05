@@ -18,6 +18,8 @@ static HUDUserDefaultsKey const HUDUserDefaultsKeySelectedMode = @"selectedMode"
 static HUDUserDefaultsKey const HUDUserDefaultsKeySelectedModeLandscape = @"selectedModeLandscape";
 static HUDUserDefaultsKey const HUDUserDefaultsKeyCurrentPositionY = @"currentPositionY";
 static HUDUserDefaultsKey const HUDUserDefaultsKeyCurrentLandscapePositionY = @"currentLandscapePositionY";
+static HUDUserDefaultsKey const HUDUserDefaultsKeyCurrentPositionX = @"currentPositionX";
+static HUDUserDefaultsKey const HUDUserDefaultsKeyCurrentLandscapePositionX = @"currentLandscapePositionX";
 static HUDUserDefaultsKey const HUDUserDefaultsKeyPassthroughMode = @"passthroughMode";
 static HUDUserDefaultsKey const HUDUserDefaultsKeySingleLineMode = @"singleLineMode";
 static HUDUserDefaultsKey const HUDUserDefaultsKeyUsesBitrate = @"usesBitrate";
@@ -28,6 +30,17 @@ static HUDUserDefaultsKey const HUDUserDefaultsKeyUsesInvertedColor = @"usesInve
 static HUDUserDefaultsKey const HUDUserDefaultsKeyKeepInPlace = @"keepInPlace";
 static HUDUserDefaultsKey const HUDUserDefaultsKeyHideAtSnapshot = @"hideAtSnapshot";
 static HUDUserDefaultsKey const HUDUserDefaultsKeyDisplayMode = @"displayMode";
+
+static HUDUserDefaultsKey const HUDUserDefaultsKeyCellularQuotaEnabled = @"cellularQuotaEnabled";
+static HUDUserDefaultsKey const HUDUserDefaultsKeyCellularQuotaMB = @"cellularQuotaMB";
+static HUDUserDefaultsKey const HUDUserDefaultsKeyDailyQuotaEnabled = @"dailyQuotaEnabled";
+static HUDUserDefaultsKey const HUDUserDefaultsKeyDailyQuotaMB = @"dailyQuotaMB";
+static HUDUserDefaultsKey const HUDUserDefaultsKeyUsageShowToday = @"usageShowToday";
+static HUDUserDefaultsKey const HUDUserDefaultsKeyUsageShowTodayRemaining = @"usageShowTodayRemaining";
+static HUDUserDefaultsKey const HUDUserDefaultsKeyUsageShowMonth = @"usageShowMonth";
+static HUDUserDefaultsKey const HUDUserDefaultsKeyUsageShowMonthRemaining = @"usageShowMonthRemaining";
+static HUDUserDefaultsKey const HUDUserDefaultsKeyUsagePositionX = @"usagePositionX";
+static HUDUserDefaultsKey const HUDUserDefaultsKeyUsagePositionY = @"usagePositionY";
 
 static HUDUserDefaultsKey const HUDUserDefaultsKeyUsesCustomFontSize = @"usesCustomFontSize";
 static HUDUserDefaultsKey const HUDUserDefaultsKeyRealCustomFontSize = @"realCustomFontSize";

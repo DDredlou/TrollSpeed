@@ -72,6 +72,7 @@
 
             _backdropTextLayer = [CATextLayer layer];
             _backdropTextLayer.contentsScale = self.layer.contentsScale * 1.2;
+            _backdropTextLayer.alignmentMode = kCAAlignmentCenter;
             _backdropTextLayer.actions = @{
                 @"bounds": [NSNull null],
                 @"contents": [NSNull null],
@@ -97,6 +98,19 @@
 {
     if (layer == self.layer && _backdropTextLayer)
     {
+        CATextLayerAlignmentMode alignmentMode = kCAAlignmentCenter;
+        switch (self.textAlignment) {
+            case NSTextAlignmentLeft:
+                alignmentMode = kCAAlignmentLeft;
+                break;
+            case NSTextAlignmentRight:
+                alignmentMode = kCAAlignmentRight;
+                break;
+            default:
+                alignmentMode = kCAAlignmentCenter;
+                break;
+        }
+        _backdropTextLayer.alignmentMode = alignmentMode;
         [_backdropTextLayer setFrame:self.layer.bounds];
     }
 }

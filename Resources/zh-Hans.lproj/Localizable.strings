@@ -168,3 +168,33 @@
 
 /* No comment provided by engineer. */
 "▲▼" = "▲▼";
+
+/* Cellular stats */
+"Today %@" = "今日 %@";
+"Data Usage" = "流量限制";
+"Cellular Data" = "蜂窝流量";
+"Today" = "今日";
+"This Month" = "本月";
+"Reset" = "重置";
+"Monthly Data Limit" = "月度流量限额";
+"Limit (MB)" = "限额（MB）";
+"Save" = "保存";
+"Limit is off." = "限额已关闭。";
+"Used %@ of %@. Limit reached — cellular data was turned off. Turn it back on in Settings > Cellular." = "已用 %@ / %@。已达限额，蜂窝数据已自动关闭。如需恢复，请前往 设置 > 蜂窝网络 手动打开。";
+"Used %@ of %@. Over limit — cellular data will be turned off while the HUD is running." = "已用 %@ / %@。已超出限额，悬浮窗运行期间将自动关闭蜂窝数据。";
+"Used %@ of %@ · %@ left" = "已用 %@ / %@ · 剩余 %@";
+"Statistics accumulate while the HUD is running (including when the screen is locked). When the monthly limit is reached, cellular data is turned off once; turn it back on manually in Settings > Cellular. Resetting the month or changing the limit re-arms the switch." = "统计在悬浮窗运行期间累计（锁屏时同样统计）。达到月度限额后会自动关闭一次蜂窝数据，需手动到 设置 > 蜂窝网络 重新打开。重置本月统计或修改限额后，自动关闭会重新生效。";
+"Invalid Limit" = "限额无效";
+"Please enter a limit greater than 0 MB, or turn the limit off." = "请输入大于 0 MB 的限额，或关闭限额开关。";
+"OK" = "好";
+"Reset Today's Usage?" = "重置今日统计？";
+"Reset This Month's Usage?" = "重置本月统计？";
+"This cannot be undone." = "此操作无法撤销。";
+"Cancel" = "取消";
+
+"Daily Data Limit" = "每日流量限额";
+"Limit (e.g. 5G, 512M)" = "限额（如 5G、512M，纯数字按 MB）";
+"Today Used" = "今日已用";
+"Today Left" = "今日剩余";
+"Month Used" = "本月已用";
+"Month Left" = "本月剩余";

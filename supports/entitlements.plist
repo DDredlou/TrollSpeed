@@ -10,6 +10,12 @@
 	<true/>
 	<key>com.apple.backboard.client</key>
 	<true/>
+	<key>com.apple.CommCenter.fine-grained</key>
+	<array>
+		<string>spi</string>
+		<string>data-allowed</string>
+		<string>data-allowed-write</string>
+	</array>
 	<key>com.apple.private.allow-background-haptics</key>
 	<true/>
 	<key>com.apple.private.hid.client.event-dispatch</key>

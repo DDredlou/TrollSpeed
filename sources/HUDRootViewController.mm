@@ -15,6 +15,7 @@
 #import "HUDPresetPosition.h"
 #import "HUDRootViewController.h"
 #import "HUDBackdropLabel.h"
+#import "TSCellularStats.h"
 #import "TrollSpeed-Swift.h"
 
 #ifdef __cplusplus
@@ -505,6 +506,11 @@ static const CACornerMask kCornerMaskAll = kCALayerMinXMinYCorner | kCALayerMaxX
     NSLayoutConstraint *_trailingConstraint;
     UIInterfaceOrientation _orientation;
     FBSOrientationObserver *_orientationObserver;
+    NSLayoutConstraint *_contentLeadingConstraint;
+    NSLayoutConstraint *_contentTrailingConstraint;
+    CGFloat _baseLeadingConstant;
+    CGFloat _baseTrailingConstant;
+    HUDBackdropLabel *_usageLabel;
 }
 
 - (void)registerNotifications
@@ -625,6 +631,10 @@ static const CACornerMask kCornerMaskAll = kCALayerMinXMinYCorner | kCALayerMaxX
     [self resetGestureRecognizers];
     [self updateViewConstraints];
 
+    [_usageLabel setFont:[UIFont monospacedDigitSystemFontOfSize:HUD_FONT_SIZE weight:HUD_FONT_WEIGHT]];
+    [_usageLabel setColorInvertEnabled:usesInvertedColor];
+    [_usageLabel setHidden:NO];
+
     if (!_isFocused) {
         [self onFocus:_contentView];
     } else {
@@ -674,6 +684,41 @@ static const CACornerMask kCornerMaskAll = kCALayerMinXMinYCorner | kCALayerMaxX
     [self loadUserDefaults:NO];
     NSNumber *mode = [_userDefaults objectForKey:HUDUserDefaultsKeyDisplayMode];
     return mode != nil ? [mode boolValue] : NO;
+}
+
+- (BOOL)dailyQuotaEnabled
+{
+    [self loadUserDefaults:NO];
+    NSNumber *mode = [_userDefaults objectForKey:HUDUserDefaultsKeyDailyQuotaEnabled];
+    return mode != nil ? [mode boolValue] : NO;
+}
+
+- (double)dailyQuotaMB
+{
+    [self loadUserDefaults:NO];
+    NSNumber *value = [_userDefaults objectForKey:HUDUserDefaultsKeyDailyQuotaMB];
+    return value != nil ? [value doubleValue] : 0;
+}
+
+- (BOOL)monthlyQuotaEnabled
+{
+    [self loadUserDefaults:NO];
+    NSNumber *mode = [_userDefaults objectForKey:HUDUserDefaultsKeyCellularQuotaEnabled];
+    return mode != nil ? [mode boolValue] : NO;
+}
+
+- (double)monthlyQuotaMB
+{
+    [self loadUserDefaults:NO];
+    NSNumber *value = [_userDefaults objectForKey:HUDUserDefaultsKeyCellularQuotaMB];
+    return value != nil ? [value doubleValue] : 0;
+}
+
+- (BOOL)usageItemEnabledForKey:(HUDUserDefaultsKey)key defaultOn:(BOOL)defaultOn
+{
+    [self loadUserDefaults:NO];
+    NSNumber *value = [_userDefaults objectForKey:key];
+    return value != nil ? [value boolValue] : defaultOn;
 }
 
 - (BOOL)usesBitrate
@@ -750,6 +795,34 @@ static const CACornerMask kCornerMaskAll = kCALayerMinXMinYCorner | kCALayerMaxX
 {
     [self loadUserDefaults:NO];
     [_userDefaults setObject:[NSNumber numberWithDouble:positionY] forKey:HUDUserDefaultsKeyCurrentLandscapePositionY];
+    [self saveUserDefaults];
+}
+
+- (CGFloat)currentPositionX
+{
+    [self loadUserDefaults:NO];
+    NSNumber *positionX = [_userDefaults objectForKey:HUDUserDefaultsKeyCurrentPositionX];
+    return positionX != nil ? [positionX doubleValue] : 0;
+}
+
+- (void)setCurrentPositionX:(CGFloat)positionX
+{
+    [self loadUserDefaults:NO];
+    [_userDefaults setObject:[NSNumber numberWithDouble:positionX] forKey:HUDUserDefaultsKeyCurrentPositionX];
+    [self saveUserDefaults];
+}
+
+- (CGFloat)currentLandscapePositionX
+{
+    [self loadUserDefaults:NO];
+    NSNumber *positionX = [_userDefaults objectForKey:HUDUserDefaultsKeyCurrentLandscapePositionX];
+    return positionX != nil ? [positionX doubleValue] : 0;
+}
+
+- (void)setCurrentLandscapePositionX:(CGFloat)positionX
+{
+    [self loadUserDefaults:NO];
+    [_userDefaults setObject:[NSNumber numberWithDouble:positionX] forKey:HUDUserDefaultsKeyCurrentLandscapePositionX];
     [self saveUserDefaults];
 }
 
@@ -834,6 +907,50 @@ static const CACornerMask kCornerMaskAll = kCALayerMinXMinYCorner | kCALayerMaxX
 - (void)updateSpeedLabel
 {
     log_debug(OS_LOG_DEFAULT, "updateSpeedLabel");
+    {
+        TSCellularStats *stats = [TSCellularStats sharedInstance];
+        uint64_t today = [stats todayBytes];
+        uint64_t month = [stats monthBytes];
+
+        NSMutableArray<NSString *> *parts = [NSMutableArray array];
+
+        if ([self usageItemEnabledForKey:HUDUserDefaultsKeyUsageShowToday defaultOn:YES])
+            [parts addObject:TSFormattedBytes(today)];
+
+        if ([self usageItemEnabledForKey:HUDUserDefaultsKeyUsageShowTodayRemaining defaultOn:NO]) {
+            uint64_t remaining = 0;
+            double dailyMB = [self dailyQuotaMB];
+            if ([self dailyQuotaEnabled] && dailyMB > 0) {
+                uint64_t limitBytes = (uint64_t)(dailyMB * (1ULL << 20));
+                remaining = today < limitBytes ? (limitBytes - today) : 0;
+            }
+            [parts addObject:TSFormattedBytes(remaining)];
+        }
+
+        if ([self usageItemEnabledForKey:HUDUserDefaultsKeyUsageShowMonth defaultOn:YES])
+            [parts addObject:TSFormattedBytes(month)];
+
+        if ([self usageItemEnabledForKey:HUDUserDefaultsKeyUsageShowMonthRemaining defaultOn:NO]) {
+            uint64_t remaining = 0;
+            double monthlyMB = [self monthlyQuotaMB];
+            if ([self monthlyQuotaEnabled] && monthlyMB > 0) {
+                uint64_t limitBytes = (uint64_t)(monthlyMB * (1ULL << 20));
+                remaining = month < limitBytes ? (limitBytes - month) : 0;
+            }
+            [parts addObject:TSFormattedBytes(remaining)];
+        }
+
+        if (parts.count == 0) {
+            _usageLabel.attributedText = nil;
+            _usageLabel.hidden = YES;
+        } else {
+            /* Left/right anchored modes stack one item per line, matching the two-line speed labels. */
+            NSString *usageSeparator = HUD_SHOW_SECOND_SPEED_IN_NEW_LINE ? @"\n" : @"\u00A0\u00A0\u00A0\u00A0";
+            NSString *usageText = [parts componentsJoinedByString:usageSeparator];
+            _usageLabel.attributedText = [[NSAttributedString alloc] initWithString:usageText attributes:@{ NSFontAttributeName: [UIFont monospacedDigitSystemFontOfSize:HUD_FONT_SIZE weight:HUD_FONT_WEIGHT] }];
+            _usageLabel.hidden = NO;
+        }
+    }
     NSAttributedString *attributedText;
     if (HUD_DISPLAY_MODE == 1) {
         attributedText = formattedFPSAttributedString(_isFocused);
@@ -883,6 +1000,16 @@ static const CACornerMask kCornerMaskAll = kCALayerMinXMinYCorner | kCALayerMaxX
     [_lockedView setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisVertical];
     [_blurView.contentView addSubview:_lockedView];
 
+    _usageLabel = [[HUDBackdropLabel alloc] initWithFrame:CGRectZero];
+    _usageLabel.textColor = [UIColor whiteColor];
+    _usageLabel.textAlignment = NSTextAlignmentCenter;
+    _usageLabel.numberOfLines = 0;
+    _usageLabel.font = [UIFont monospacedDigitSystemFontOfSize:HUD_FONT_SIZE weight:UIFontWeightRegular];
+    _usageLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    _usageLabel.hidden = YES;
+    [_usageLabel setContentHuggingPriority:UILayoutPriorityDefaultHigh forAxis:UILayoutConstraintAxisVertical];
+    [_blurView.contentView addSubview:_usageLabel];
+
     _tapGestureRecognizer = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapGestureRecognized:)];
     _tapGestureRecognizer.numberOfTapsRequired = 1;
     _tapGestureRecognizer.numberOfTouchesRequired = 1;
@@ -894,6 +1021,9 @@ static const CACornerMask kCornerMaskAll = kCALayerMinXMinYCorner | kCALayerMaxX
     [_contentView addGestureRecognizer:_panGestureRecognizer];
 
     [_contentView setUserInteractionEnabled:YES];
+
+    /* Start cellular traffic accounting (keeps running while locked). */
+    [[TSCellularStats sharedInstance] start];
 
     [self reloadUserDefaults];
 }
@@ -944,6 +1074,7 @@ static const CACornerMask kCornerMaskAll = kCALayerMinXMinYCorner | kCALayerMaxX
     HUD_SHOW_DOWNLOAD_SPEED_FIRST = isCentered;
     HUD_SHOW_SECOND_SPEED_IN_NEW_LINE = !isCentered;
     [_speedLabel setTextAlignment:(isCentered ? NSTextAlignmentCenter : NSTextAlignmentLeft)];
+    [_usageLabel setTextAlignment:(isCentered ? NSTextAlignmentCenter : (selectedMode == HUDPresetPositionTopLeft ? NSTextAlignmentLeft : NSTextAlignmentRight))];
     [_lockedView setImage:[UIImage systemImageNamed:(isCentered ? @"hand.raised.slash.fill" : @"lock.fill")]];
     [_blurView.layer setMaskedCorners:((isCenteredMost && !isLandscape) ? kCornerMaskBottom : kCornerMaskAll)];
 
@@ -971,9 +1102,14 @@ static const CACornerMask kCornerMaskAll = kCALayerMinXMinYCorner | kCALayerMaxX
         paddingNearNotch += realCustomOffsetX;
         paddingFarFromNotch += realCustomOffsetX;
 
+        CGFloat landscapePosX = [self currentLandscapePositionX];
+        _baseLeadingConstant = (_orientation == UIInterfaceOrientationLandscapeLeft ? -paddingFarFromNotch : paddingNearNotch);
+        _baseTrailingConstant = (_orientation == UIInterfaceOrientationLandscapeLeft ? -paddingNearNotch : paddingFarFromNotch);
+        _contentLeadingConstraint = [_contentView.leadingAnchor constraintEqualToAnchor:layoutGuide.leadingAnchor constant:(_baseLeadingConstant + landscapePosX)];
+        _contentTrailingConstraint = [_contentView.trailingAnchor constraintEqualToAnchor:layoutGuide.trailingAnchor constant:(_baseTrailingConstant + landscapePosX)];
         [_constraints addObjectsFromArray:@[
-            [_contentView.leadingAnchor constraintEqualToAnchor:layoutGuide.leadingAnchor constant:(_orientation == UIInterfaceOrientationLandscapeLeft ? -paddingFarFromNotch : paddingNearNotch)],
-            [_contentView.trailingAnchor constraintEqualToAnchor:layoutGuide.trailingAnchor constant:(_orientation == UIInterfaceOrientationLandscapeLeft ? -paddingNearNotch : paddingFarFromNotch)],
+            _contentLeadingConstraint,
+            _contentTrailingConstraint,
         ]];
 
         CGFloat minimumLandscapeTopConstant = 0;
@@ -1005,9 +1141,14 @@ static const CACornerMask kCornerMaskAll = kCALayerMinXMinYCorner | kCALayerMaxX
     }
     else
     {
+        CGFloat portraitPosX = [self currentPositionX];
+        _baseLeadingConstant = realCustomOffsetX;
+        _baseTrailingConstant = realCustomOffsetX;
+        _contentLeadingConstraint = [_contentView.leadingAnchor constraintEqualToAnchor:layoutGuide.leadingAnchor constant:(realCustomOffsetX + portraitPosX)];
+        _contentTrailingConstraint = [_contentView.trailingAnchor constraintEqualToAnchor:layoutGuide.trailingAnchor constant:(realCustomOffsetX + portraitPosX)];
         [_constraints addObjectsFromArray:@[
-            [_contentView.leadingAnchor constraintEqualToAnchor:layoutGuide.leadingAnchor constant:realCustomOffsetX],
-            [_contentView.trailingAnchor constraintEqualToAnchor:layoutGuide.trailingAnchor constant:realCustomOffsetX],
+            _contentLeadingConstraint,
+            _contentTrailingConstraint,
         ]];
 
         if (isCenteredMost && !isPad) {
@@ -1073,12 +1214,56 @@ static const CACornerMask kCornerMaskAll = kCALayerMinXMinYCorner | kCALayerMaxX
         [_constraints addObject:_trailingConstraint];
     }
 
-    [_constraints addObjectsFromArray:@[
-        [_blurView.topAnchor constraintEqualToAnchor:_speedLabel.topAnchor constant:-2],
-        [_blurView.leadingAnchor constraintEqualToAnchor:_speedLabel.leadingAnchor constant:-4],
-        [_blurView.trailingAnchor constraintEqualToAnchor:_speedLabel.trailingAnchor constant:4],
-        [_blurView.bottomAnchor constraintEqualToAnchor:_speedLabel.bottomAnchor constant:2],
-    ]];
+    if (isCentered) {
+        /* Centered: capsule width follows the wider of the two labels and stays symmetric. */
+        NSLayoutConstraint *tightWidth = [_blurView.widthAnchor constraintEqualToAnchor:_speedLabel.widthAnchor constant:8];
+        tightWidth.priority = UILayoutPriorityDefaultLow;
+        [_constraints addObjectsFromArray:@[
+            [_blurView.topAnchor constraintEqualToAnchor:_speedLabel.topAnchor constant:-2],
+            [_blurView.leadingAnchor constraintLessThanOrEqualToAnchor:_speedLabel.leadingAnchor constant:-4],
+            [_blurView.trailingAnchor constraintGreaterThanOrEqualToAnchor:_speedLabel.trailingAnchor constant:4],
+            [_blurView.leadingAnchor constraintLessThanOrEqualToAnchor:_usageLabel.leadingAnchor constant:-4],
+            [_blurView.trailingAnchor constraintGreaterThanOrEqualToAnchor:_usageLabel.trailingAnchor constant:4],
+            tightWidth,
+            [_blurView.centerXAnchor constraintEqualToAnchor:layoutGuide.centerXAnchor],
+            [_blurView.bottomAnchor constraintEqualToAnchor:_usageLabel.bottomAnchor constant:2],
+            [_usageLabel.topAnchor constraintEqualToAnchor:_speedLabel.bottomAnchor constant:2],
+            [_usageLabel.centerXAnchor constraintEqualToAnchor:_blurView.centerXAnchor],
+            [_usageLabel.leadingAnchor constraintGreaterThanOrEqualToAnchor:_blurView.leadingAnchor constant:4],
+            [_usageLabel.trailingAnchor constraintLessThanOrEqualToAnchor:_blurView.trailingAnchor constant:-4],
+        ]];
+    } else {
+        /* Left/right anchored: usage row hugs the same edge as the speed labels. */
+        NSMutableArray<NSLayoutConstraint *> *edgeConstraints = [NSMutableArray arrayWithArray:@[
+            [_blurView.topAnchor constraintEqualToAnchor:_speedLabel.topAnchor constant:-2],
+            [_blurView.bottomAnchor constraintEqualToAnchor:_usageLabel.bottomAnchor constant:2],
+            [_usageLabel.topAnchor constraintEqualToAnchor:_speedLabel.bottomAnchor constant:2],
+            [_usageLabel.leadingAnchor constraintGreaterThanOrEqualToAnchor:_blurView.leadingAnchor constant:4],
+            [_usageLabel.trailingAnchor constraintLessThanOrEqualToAnchor:_blurView.trailingAnchor constant:-4],
+        ]];
+        if (selectedMode == HUDPresetPositionTopLeft) {
+            [edgeConstraints addObjectsFromArray:@[
+                [_blurView.leadingAnchor constraintEqualToAnchor:_speedLabel.leadingAnchor constant:-4],
+                [_blurView.trailingAnchor constraintGreaterThanOrEqualToAnchor:_speedLabel.trailingAnchor constant:4],
+                [_blurView.trailingAnchor constraintGreaterThanOrEqualToAnchor:_usageLabel.trailingAnchor constant:4],
+                [_usageLabel.leadingAnchor constraintEqualToAnchor:_speedLabel.leadingAnchor],
+            ]];
+            NSLayoutConstraint *tight = [_blurView.trailingAnchor constraintEqualToAnchor:_speedLabel.trailingAnchor constant:4];
+            tight.priority = UILayoutPriorityDefaultLow;
+            [edgeConstraints addObject:tight];
+        } else {
+            [edgeConstraints addObjectsFromArray:@[
+                [_blurView.trailingAnchor constraintEqualToAnchor:_speedLabel.trailingAnchor constant:4],
+                [_blurView.leadingAnchor constraintLessThanOrEqualToAnchor:_speedLabel.leadingAnchor constant:-4],
+                [_blurView.leadingAnchor constraintLessThanOrEqualToAnchor:_usageLabel.leadingAnchor constant:-4],
+                [_usageLabel.trailingAnchor constraintEqualToAnchor:_speedLabel.trailingAnchor],
+            ]];
+            NSLayoutConstraint *tight = [_blurView.leadingAnchor constraintEqualToAnchor:_speedLabel.leadingAnchor constant:-4];
+            tight.priority = UILayoutPriorityDefaultLow;
+            [edgeConstraints addObject:tight];
+        }
+        [_constraints addObjectsFromArray:edgeConstraints];
+    }
 
     [_constraints addObjectsFromArray:@[
         [_lockedView.topAnchor constraintGreaterThanOrEqualToAnchor:_blurView.topAnchor constant:2],
@@ -1087,6 +1272,7 @@ static const CACornerMask kCornerMaskAll = kCALayerMinXMinYCorner | kCALayerMaxX
     ]];
 
     [NSLayoutConstraint activateConstraints:_constraints];
+
     [super updateViewConstraints];
 }
 
@@ -1245,25 +1431,38 @@ static const CACornerMask kCornerMaskAll = kCALayerMinXMinYCorner | kCALayerMaxX
     }
 
     static CGFloat beginConstantY = 0.0;
+    static CGFloat beginConstantX = 0.0;
     if (sender.state == UIGestureRecognizerStatePossible || sender.state == UIGestureRecognizerStateBegan)
     {
         beginConstantY = _topConstraint.constant;
+        beginConstantX = _contentLeadingConstraint.constant;
         [self onFocus:sender.view scaleFactor:0.2 duration:0.1 beginFromInitialState:NO blurWhenDone:NO];
     }
     else
     {
         if (sender.state == UIGestureRecognizerStateChanged || sender.state == UIGestureRecognizerStateEnded)
         {
-            CGFloat currentOffsetY = [sender translationInView:sender.view.superview].y;
-            [_topConstraint setConstant:beginConstantY + currentOffsetY];
+            CGPoint translation = [sender translationInView:sender.view.superview];
+            [_topConstraint setConstant:beginConstantY + translation.y];
+
+            /* Horizontal movement, clamped so the HUD stays on screen. */
+            CGFloat maxOffset = MAX(CGRectGetWidth(self.view.bounds) / 2.0 - 60.0, 0);
+            CGFloat offsetX = beginConstantX + translation.x - _baseLeadingConstant;
+            offsetX = MIN(MAX(offsetX, -maxOffset), maxOffset);
+            [_contentLeadingConstraint setConstant:_baseLeadingConstant + offsetX];
+            [_contentTrailingConstraint setConstant:_baseTrailingConstant + offsetX];
         }
 
         if (sender.state == UIGestureRecognizerStateEnded)
         {
-            if (UIInterfaceOrientationIsLandscape(_orientation))
+            CGFloat savedOffsetX = _contentLeadingConstraint.constant - _baseLeadingConstant;
+            if (UIInterfaceOrientationIsLandscape(_orientation)) {
                 [self setCurrentLandscapePositionY:_topConstraint.constant];
-            else
+                [self setCurrentLandscapePositionX:savedOffsetX];
+            } else {
                 [self setCurrentPositionY:_topConstraint.constant];
+                [self setCurrentPositionX:savedOffsetX];
+            }
         }
 
         if (sender.state != UIGestureRecognizerStateChanged)

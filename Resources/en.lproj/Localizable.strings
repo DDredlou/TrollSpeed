@@ -168,3 +168,33 @@
 
 /* No comment provided by engineer. */
 "▲▼" = "▲▼";
+
+/* Cellular stats */
+"Today %@" = "Today %@";
+"Data Usage" = "Data Usage";
+"Cellular Data" = "Cellular Data";
+"Today" = "Today";
+"This Month" = "This Month";
+"Reset" = "Reset";
+"Monthly Data Limit" = "Monthly Data Limit";
+"Limit (MB)" = "Limit (MB)";
+"Save" = "Save";
+"Limit is off." = "Limit is off.";
+"Used %@ of %@. Limit reached — cellular data was turned off. Turn it back on in Settings > Cellular." = "Used %@ of %@. Limit reached — cellular data was turned off. Turn it back on in Settings > Cellular.";
+"Used %@ of %@. Over limit — cellular data will be turned off while the HUD is running." = "Used %@ of %@. Over limit — cellular data will be turned off while the HUD is running.";
+"Used %@ of %@ · %@ left" = "Used %@ of %@ · %@ left";
+"Statistics accumulate while the HUD is running (including when the screen is locked). When the monthly limit is reached, cellular data is turned off once; turn it back on manually in Settings > Cellular. Resetting the month or changing the limit re-arms the switch." = "Statistics accumulate while the HUD is running (including when the screen is locked). When the monthly limit is reached, cellular data is turned off once; turn it back on manually in Settings > Cellular. Resetting the month or changing the limit re-arms the switch.";
+"Invalid Limit" = "Invalid Limit";
+"Please enter a limit greater than 0 MB, or turn the limit off." = "Please enter a limit greater than 0 MB, or turn the limit off.";
+"OK" = "OK";
+"Reset Today's Usage?" = "Reset Today's Usage?";
+"Reset This Month's Usage?" = "Reset This Month's Usage?";
+"This cannot be undone." = "This cannot be undone.";
+"Cancel" = "Cancel";
+
+"Daily Data Limit" = "Daily Data Limit";
+"Limit (e.g. 5G, 512M)" = "Limit (e.g. 5G, 512M, bare number = MB)";
+"Today Used" = "Today Used";
+"Today Left" = "Today Left";
+"Month Used" = "Month Used";
+"Month Left" = "Month Left";

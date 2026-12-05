@@ -32,8 +32,10 @@
 
 #if !TARGET_OS_SIMULATOR
     #define USER_DEFAULTS_PATH @"/var/mobile/Library/Preferences/ch.xxtou.hudapp.plist"
+    #define STATS_PATH @"/var/mobile/Library/Preferences/ch.xxtou.hudapp.stats.plist"
 #else
     #define USER_DEFAULTS_PATH ([[NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES) firstObject] stringByAppendingPathComponent:@"ch.xxtou.hudapp.plist"])
+    #define STATS_PATH ([[NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES) firstObject] stringByAppendingPathComponent:@"ch.xxtou.hudapp.stats.plist"])
 #endif
 #endif
 
@@ -60,6 +62,12 @@
 
 // HUD -> APP: Notify APP that the user defaults has been changed by HUD.
 #define NOTIFY_RELOAD_APP "ch.xxtou.notification.app.reload"
+
+// APP -> HUD: Notify HUD that the cellular stats file has been reset by APP.
+#define NOTIFY_RELOAD_STATS "ch.xxtou.notification.stats.reload"
+
+// HUD -> APP: Notify APP that the cellular stats file has been updated by HUD.
+#define NOTIFY_STATS_UPDATED "ch.xxtou.notification.stats.updated"
 
 #ifdef __OBJC__
 #import "hudapp-bridging-header.h"

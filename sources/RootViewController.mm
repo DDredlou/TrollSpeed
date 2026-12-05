@@ -14,6 +14,7 @@
 #import "RootViewController.h"
 #import "UIApplication+Private.h"
 #import "HUDRootViewController.h"
+#import "TSCellularStats.h"
 
 #define HUD_TRANSITION_DURATION 0.25
 
@@ -24,15 +25,63 @@ static const CGFloat _gTopButtonConstraintsConstantRegularPad = 46.f;
 static const CGFloat _gAuthorLabelBottomConstraintConstantCompact = -20.f;
 static const CGFloat _gAuthorLabelBottomConstraintConstantRegular = -80.f;
 
+#pragma mark - Quota parsing helpers
+
+static NSString *TSQuotaTrimNumber(double v)
+{
+    NSString *s = [NSString stringWithFormat:@"%.2f", v];
+    while ([s hasSuffix:@"0"]) s = [s substringToIndex:s.length - 1];
+    if ([s hasSuffix:@"."]) s = [s substringToIndex:s.length - 1];
+    return s;
+}
+
+static NSString *TSFormatQuotaMB(double mb)
+{
+    if (mb >= 1024.0) return [NSString stringWithFormat:@"%@ GB", TSQuotaTrimNumber(mb / 1024.0)];
+    if (mb > 0 && mb < 1.0) return [NSString stringWithFormat:@"%@ KB", TSQuotaTrimNumber(mb * 1024.0)];
+    return [NSString stringWithFormat:@"%@ MB", TSQuotaTrimNumber(mb)];
+}
+
+/// Parse "5g", "5 GB", "512k", "10m", "1024" (bare number = MB). Returns MB, or -1 if invalid.
+static double TSParseQuotaMB(NSString *text)
+{
+    NSString *s = [[text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] lowercaseString];
+    if (s.length == 0) return -1;
+    NSScanner *scanner = [NSScanner scannerWithString:s];
+    double value = 0;
+    if (![scanner scanDouble:&value]) return -1;
+    [scanner scanCharactersFromSet:[NSCharacterSet whitespaceCharacterSet] intoString:NULL];
+    NSString *unit = [[s substringFromIndex:scanner.scanLocation] stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    if (unit.length == 0) return value;
+    if ([unit isEqualToString:@"k"] || [unit isEqualToString:@"kb"]) return value / 1024.0;
+    if ([unit isEqualToString:@"m"] || [unit isEqualToString:@"mb"]) return value;
+    if ([unit isEqualToString:@"g"] || [unit isEqualToString:@"gb"]) return value * 1024.0;
+    if ([unit isEqualToString:@"b"]) return value / 1048576.0;
+    return -1;
+}
+
 @implementation RootViewController {
     NSMutableDictionary *_userDefaults;
     MainButton *_mainButton;
     UIButton *_settingsButton;
+    UIScrollView *_statsScrollView;
+    UIStackView *_statsPanel;
+    UILabel *_todayValueLabel;
+    UILabel *_monthValueLabel;
+    UILabel *_quotaStatusLabel;
+    UISwitch *_quotaSwitch;
+    UITextField *_quotaField;
+    UILabel *_dailyQuotaStatusLabel;
+    UISwitch *_dailyQuotaSwitch;
+    UITextField *_dailyQuotaField;
+    NSTimer *_statsRefreshTimer;
     UIButton *_topLeftButton;
     UIButton *_topRightButton;
     UIButton *_topCenterButton;
     UIButton *_topCenterMostButton;
     UILabel *_authorLabel;
+    UIStackView *_usageChipRow;
+    NSArray<UIButton *> *_usageChips;
     BOOL _supportsCenterMost;
     NSLayoutConstraint *_topLeftConstraint;
     NSLayoutConstraint *_topRightConstraint;
@@ -68,6 +117,17 @@ static const CGFloat _gAuthorLabelBottomConstraintConstantRegular = -80.f;
     int token;
     notify_register_dispatch(NOTIFY_RELOAD_APP, &token, dispatch_get_main_queue(), ^(int token) {
         [self loadUserDefaults:YES];
+    });
+
+    int statsToken;
+    notify_register_dispatch(NOTIFY_RELOAD_STATS, &statsToken, dispatch_get_main_queue(), ^(int token) {
+        [self refreshStats];
+    });
+    notify_register_dispatch(NOTIFY_STATS_UPDATED, &statsToken, dispatch_get_main_queue(), ^(int token) {
+        [self refreshStats];
+    });
+    notify_register_dispatch(NOTIFY_RELOAD_HUD, &statsToken, dispatch_get_main_queue(), ^(int token) {
+        [self reloadUsageChipState];
     });
 
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(toggleHUDNotificationReceived:) name:kToggleHUDAfterLaunchNotificationName object:nil];
@@ -189,8 +249,28 @@ static const CGFloat _gAuthorLabelBottomConstraintConstantRegular = -80.f;
     [_mainButton setTranslatesAutoresizingMaskIntoConstraints:NO];
     [NSLayoutConstraint activateConstraints:@[
         [_mainButton.centerXAnchor constraintEqualToAnchor:safeArea.centerXAnchor],
-        [_mainButton.centerYAnchor constraintEqualToAnchor:self.backgroundView.centerYAnchor],
+        [_mainButton.centerYAnchor constraintEqualToAnchor:self.backgroundView.centerYAnchor constant:-160],
     ]];
+
+    /* Four independent usage-item toggles, one row above the HUD button. */
+    _usageChips = @[
+        [self usageChipButtonWithTitle:NSLocalizedString(@"Today Used", nil) tag:0],
+        [self usageChipButtonWithTitle:NSLocalizedString(@"Today Left", nil) tag:1],
+        [self usageChipButtonWithTitle:NSLocalizedString(@"Month Used", nil) tag:2],
+        [self usageChipButtonWithTitle:NSLocalizedString(@"Month Left", nil) tag:3],
+    ];
+    _usageChipRow = [[UIStackView alloc] initWithArrangedSubviews:_usageChips];
+    _usageChipRow.axis = UILayoutConstraintAxisHorizontal;
+    _usageChipRow.distribution = UIStackViewDistributionFillEqually;
+    _usageChipRow.spacing = 6;
+    _usageChipRow.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.backgroundView addSubview:_usageChipRow];
+    [NSLayoutConstraint activateConstraints:@[
+        [_usageChipRow.leadingAnchor constraintEqualToAnchor:safeArea.leadingAnchor constant:20],
+        [_usageChipRow.trailingAnchor constraintEqualToAnchor:safeArea.trailingAnchor constant:-20],
+        [_usageChipRow.bottomAnchor constraintEqualToAnchor:_mainButton.topAnchor constant:-12],
+    ]];
+    [self reloadUsageChipState];
 
     _settingsButton = [UIButton buttonWithType:UIButtonTypeSystem];
     [_settingsButton setTintColor:[UIColor whiteColor]];
@@ -230,6 +310,132 @@ static const CGFloat _gAuthorLabelBottomConstraintConstantRegular = -80.f;
     [_authorLabel setUserInteractionEnabled:YES];
     [_authorLabel addGestureRecognizer:authorTapGesture];
 
+    /* Inline cellular stats panel, visible directly on the home page. */
+    _todayValueLabel = [self statsValueLabel];
+    _monthValueLabel = [self statsValueLabel];
+    UIButton *resetTodayButton = [self statsSmallButtonWithTitle:NSLocalizedString(@"Reset", nil) action:@selector(tapResetToday)];
+    UIButton *resetMonthButton = [self statsSmallButtonWithTitle:NSLocalizedString(@"Reset", nil) action:@selector(tapResetMonth)];
+
+    UILabel *quotaTitle = [[UILabel alloc] init];
+    quotaTitle.text = NSLocalizedString(@"Monthly Data Limit", nil);
+    quotaTitle.font = [UIFont boldSystemFontOfSize:15];
+    quotaTitle.textColor = [UIColor whiteColor];
+    _quotaSwitch = [[UISwitch alloc] init];
+    [_quotaSwitch addTarget:self action:@selector(quotaSwitchChanged) forControlEvents:UIControlEventValueChanged];
+    UIStackView *quotaRow = [[UIStackView alloc] initWithArrangedSubviews:@[quotaTitle, _quotaSwitch]];
+    quotaRow.axis = UILayoutConstraintAxisHorizontal;
+    quotaRow.alignment = UIStackViewAlignmentCenter;
+
+    _quotaField = [[UITextField alloc] init];
+    _quotaField.placeholder = NSLocalizedString(@"Limit (e.g. 5G, 512M)", nil);
+    _quotaField.keyboardType = UIKeyboardTypeASCIICapable;
+    _quotaField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    _quotaField.autocorrectionType = UITextAutocorrectionTypeNo;
+    _quotaField.borderStyle = UITextBorderStyleRoundedRect;
+    _quotaField.font = [UIFont monospacedDigitSystemFontOfSize:15 weight:UIFontWeightRegular];
+    _quotaField.returnKeyType = UIReturnKeyDone;
+    [_quotaField addTarget:self action:@selector(dismissKeyboard) forControlEvents:UIControlEventEditingDidEndOnExit];
+    _quotaField.translatesAutoresizingMaskIntoConstraints = NO;
+    [_quotaField.heightAnchor constraintEqualToConstant:34].active = YES;
+    UIButton *saveButton = [self statsSmallButtonWithTitle:NSLocalizedString(@"Save", nil) action:@selector(tapSaveQuota)];
+    UIStackView *quotaInputRow = [[UIStackView alloc] initWithArrangedSubviews:@[_quotaField, saveButton]];
+    quotaInputRow.axis = UILayoutConstraintAxisHorizontal;
+    quotaInputRow.spacing = 10;
+    quotaInputRow.alignment = UIStackViewAlignmentCenter;
+
+    _quotaStatusLabel = [[UILabel alloc] init];
+    _quotaStatusLabel.numberOfLines = 0;
+    _quotaStatusLabel.font = [UIFont systemFontOfSize:12];
+    _quotaStatusLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.85];
+
+    UIStackView *quotaCard = [[UIStackView alloc] initWithArrangedSubviews:@[quotaRow, quotaInputRow, _quotaStatusLabel]];
+    quotaCard.axis = UILayoutConstraintAxisVertical;
+    quotaCard.spacing = 8;
+    quotaCard.layoutMarginsRelativeArrangement = YES;
+    quotaCard.layoutMargins = UIEdgeInsetsMake(10, 12, 10, 12);
+    quotaCard.backgroundColor = [[UIColor whiteColor] colorWithAlphaComponent:0.12];
+    quotaCard.layer.cornerRadius = 12;
+
+    /* Daily quota card (daily-rental plans). */
+    UILabel *dailyQuotaTitle = [[UILabel alloc] init];
+    dailyQuotaTitle.text = NSLocalizedString(@"Daily Data Limit", nil);
+    dailyQuotaTitle.font = [UIFont boldSystemFontOfSize:15];
+    dailyQuotaTitle.textColor = [UIColor whiteColor];
+    _dailyQuotaSwitch = [[UISwitch alloc] init];
+    [_dailyQuotaSwitch addTarget:self action:@selector(dailyQuotaSwitchChanged) forControlEvents:UIControlEventValueChanged];
+    UIStackView *dailyQuotaRow = [[UIStackView alloc] initWithArrangedSubviews:@[dailyQuotaTitle, _dailyQuotaSwitch]];
+    dailyQuotaRow.axis = UILayoutConstraintAxisHorizontal;
+    dailyQuotaRow.alignment = UIStackViewAlignmentCenter;
+
+    _dailyQuotaField = [[UITextField alloc] init];
+    _dailyQuotaField.placeholder = NSLocalizedString(@"Limit (e.g. 5G, 512M)", nil);
+    _dailyQuotaField.keyboardType = UIKeyboardTypeASCIICapable;
+    _dailyQuotaField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    _dailyQuotaField.autocorrectionType = UITextAutocorrectionTypeNo;
+    _dailyQuotaField.borderStyle = UITextBorderStyleRoundedRect;
+    _dailyQuotaField.font = [UIFont monospacedDigitSystemFontOfSize:15 weight:UIFontWeightRegular];
+    _dailyQuotaField.returnKeyType = UIReturnKeyDone;
+    [_dailyQuotaField addTarget:self action:@selector(dismissKeyboard) forControlEvents:UIControlEventEditingDidEndOnExit];
+    _dailyQuotaField.translatesAutoresizingMaskIntoConstraints = NO;
+    [_dailyQuotaField.heightAnchor constraintEqualToConstant:34].active = YES;
+    UIButton *saveDailyButton = [self statsSmallButtonWithTitle:NSLocalizedString(@"Save", nil) action:@selector(tapSaveDailyQuota)];
+    UIStackView *dailyQuotaInputRow = [[UIStackView alloc] initWithArrangedSubviews:@[_dailyQuotaField, saveDailyButton]];
+    dailyQuotaInputRow.axis = UILayoutConstraintAxisHorizontal;
+    dailyQuotaInputRow.spacing = 10;
+    dailyQuotaInputRow.alignment = UIStackViewAlignmentCenter;
+
+    _dailyQuotaStatusLabel = [[UILabel alloc] init];
+    _dailyQuotaStatusLabel.numberOfLines = 0;
+    _dailyQuotaStatusLabel.font = [UIFont systemFontOfSize:12];
+    _dailyQuotaStatusLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.85];
+
+    UIStackView *dailyQuotaCard = [[UIStackView alloc] initWithArrangedSubviews:@[dailyQuotaRow, dailyQuotaInputRow, _dailyQuotaStatusLabel]];
+    dailyQuotaCard.axis = UILayoutConstraintAxisVertical;
+    dailyQuotaCard.spacing = 8;
+    dailyQuotaCard.layoutMarginsRelativeArrangement = YES;
+    dailyQuotaCard.layoutMargins = UIEdgeInsetsMake(10, 12, 10, 12);
+    dailyQuotaCard.backgroundColor = [[UIColor whiteColor] colorWithAlphaComponent:0.12];
+    dailyQuotaCard.layer.cornerRadius = 12;
+
+    _statsPanel = [[UIStackView alloc] initWithArrangedSubviews:@[
+        [self statsCardWithTitle:NSLocalizedString(@"Today", nil) valueLabel:_todayValueLabel accessory:resetTodayButton],
+        dailyQuotaCard,
+        [self statsCardWithTitle:NSLocalizedString(@"This Month", nil) valueLabel:_monthValueLabel accessory:resetMonthButton],
+        quotaCard,
+    ]];
+    _statsPanel.axis = UILayoutConstraintAxisVertical;
+    _statsPanel.spacing = 10;
+    _statsPanel.translatesAutoresizingMaskIntoConstraints = NO;
+
+    /* The stats panel lives in a scroll view so the keyboard can never cover the quota fields. */
+    _statsScrollView = [[UIScrollView alloc] init];
+    _statsScrollView.showsVerticalScrollIndicator = NO;
+    _statsScrollView.showsHorizontalScrollIndicator = NO;
+    _statsScrollView.alwaysBounceVertical = YES;
+    _statsScrollView.keyboardDismissMode = UIScrollViewKeyboardDismissModeNone;
+    _statsScrollView.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.backgroundView addSubview:_statsScrollView];
+    [_statsScrollView addSubview:_statsPanel];
+
+    UILayoutGuide *scrollContent = _statsScrollView.contentLayoutGuide;
+    UILayoutGuide *scrollFrame = _statsScrollView.frameLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [_statsScrollView.topAnchor constraintEqualToAnchor:_mainButton.bottomAnchor constant:24],
+        [_statsScrollView.leadingAnchor constraintEqualToAnchor:safeArea.leadingAnchor constant:20],
+        [_statsScrollView.trailingAnchor constraintEqualToAnchor:safeArea.trailingAnchor constant:-20],
+        [_statsScrollView.bottomAnchor constraintEqualToAnchor:_authorLabel.topAnchor constant:-12],
+
+        [_statsPanel.topAnchor constraintEqualToAnchor:scrollContent.topAnchor],
+        [_statsPanel.leadingAnchor constraintEqualToAnchor:scrollContent.leadingAnchor],
+        [_statsPanel.trailingAnchor constraintEqualToAnchor:scrollContent.trailingAnchor],
+        [_statsPanel.bottomAnchor constraintEqualToAnchor:scrollContent.bottomAnchor],
+        [_statsPanel.widthAnchor constraintEqualToAnchor:scrollFrame.widthAnchor],
+    ]];
+
+    UITapGestureRecognizer *dismissTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(dismissKeyboard)];
+    dismissTap.cancelsTouchesInView = NO;
+    [self.view addGestureRecognizer:dismissTap];
+
     [self verticalSizeClassUpdated];
     [self reloadMainButtonState];
 }
@@ -237,6 +443,10 @@ static const CGFloat _gAuthorLabelBottomConstraintConstantRegular = -80.f;
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
     _supportsCenterMost = CGRectGetMinY(self.view.window.safeAreaLayoutGuide.layoutFrame) >= 51;
+    if (_statsScrollView && !_statsScrollView.hidden && !CGRectIsEmpty(_authorLabel.frame)) {
+        BOOL overlap = CGRectGetMaxY(_statsScrollView.frame) > CGRectGetMinY(_authorLabel.frame) - 8;
+        [_authorLabel setHidden:overlap];
+    }
 }
 
 - (void)viewDidLoad {
@@ -244,12 +454,24 @@ static const CGFloat _gAuthorLabelBottomConstraintConstantRegular = -80.f;
 
     _impactFeedbackGenerator = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium];
 
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(keyboardFrameWillChange:) name:UIKeyboardWillChangeFrameNotification object:nil];
+
     [self registerNotifications];
+    [self loadQuotaSettings];
+    [self refreshStats];
 }
 
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
+    [_statsRefreshTimer invalidate];
+    _statsRefreshTimer = [NSTimer scheduledTimerWithTimeInterval:1.0 target:self selector:@selector(refreshStats) userInfo:nil repeats:YES];
     [self toggleHUDAfterLaunch];
+}
+
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    [_statsRefreshTimer invalidate];
+    _statsRefreshTimer = nil;
 }
 
 - (void)toggleHUDNotificationReceived:(NSNotification *)notification {
@@ -372,8 +594,10 @@ static const CGFloat _gAuthorLabelBottomConstraintConstantRegular = -80.f;
     // Remove some keys that are not persistent
     if ([self isLandscapeOrientation]) {
         [_userDefaults removeObjectForKey:HUDUserDefaultsKeyCurrentLandscapePositionY];
+        [_userDefaults removeObjectForKey:HUDUserDefaultsKeyCurrentLandscapePositionX];
     } else {
         [_userDefaults removeObjectForKey:HUDUserDefaultsKeyCurrentPositionY];
+        [_userDefaults removeObjectForKey:HUDUserDefaultsKeyCurrentPositionX];
     }
     [_userDefaults setObject:@(selectedMode) forKey:[self selectedModeKeyForCurrentOrientation]];
     [self saveUserDefaults];
@@ -727,6 +951,11 @@ static const CGFloat _gAuthorLabelBottomConstraintConstantRegular = -80.f;
     [self presentViewController:settingsViewController animated:YES completion:nil];
 }
 
+- (void)tapStatsButton:(UIButton *)sender
+{
+    /* Stats are now shown inline on the home page; nothing to present. */
+}
+
 - (void)verticalSizeClassUpdated
 {
     UIUserInterfaceSizeClass verticalClass = self.traitCollection.verticalSizeClass;
@@ -734,6 +963,8 @@ static const CGFloat _gAuthorLabelBottomConstraintConstantRegular = -80.f;
     if (verticalClass == UIUserInterfaceSizeClassCompact) {
         CGFloat topConstant = _gTopButtonConstraintsConstantCompact;
         [_settingsButton setHidden:YES];
+        [_statsScrollView setHidden:YES];
+        [_statsPanel setHidden:YES];
         [_authorLabelBottomConstraint setConstant:_gAuthorLabelBottomConstraintConstantCompact];
         [_topLeftConstraint setConstant:topConstant];
         [_topRightConstraint setConstant:topConstant];
@@ -741,6 +972,8 @@ static const CGFloat _gAuthorLabelBottomConstraintConstantRegular = -80.f;
     } else {
         CGFloat topConstant = isPad ? _gTopButtonConstraintsConstantRegularPad : _gTopButtonConstraintsConstantRegular;
         [_settingsButton setHidden:NO];
+        [_statsScrollView setHidden:NO];
+        [_statsPanel setHidden:NO];
         [_authorLabelBottomConstraint setConstant:_gAuthorLabelBottomConstraintConstantRegular];
         [_topLeftConstraint setConstant:topConstant];
         [_topRightConstraint setConstant:topConstant];
@@ -760,6 +993,299 @@ static const CGFloat _gAuthorLabelBottomConstraintConstantRegular = -80.f;
     [coordinator animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext>  _Nonnull context) {
         [self reloadModeButtonState];
     } completion:nil];
+}
+
+#pragma mark - Inline stats UI builders
+
+- (UILabel *)statsValueLabel
+{
+    UILabel *label = [[UILabel alloc] init];
+    label.font = [UIFont monospacedDigitSystemFontOfSize:20 weight:UIFontWeightBold];
+    label.textColor = [UIColor whiteColor];
+    label.text = @"--";
+    return label;
+}
+
+- (UIButton *)statsSmallButtonWithTitle:(NSString *)title action:(SEL)action
+{
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setTitle:title forState:UIControlStateNormal];
+    [button setTintColor:[UIColor whiteColor]];
+    button.titleLabel.font = [UIFont boldSystemFontOfSize:13];
+    button.backgroundColor = [[UIColor whiteColor] colorWithAlphaComponent:0.18];
+    button.layer.cornerRadius = 8;
+    button.contentEdgeInsets = UIEdgeInsetsMake(6, 12, 6, 12);
+    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    [button setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    return button;
+}
+
+- (UIView *)statsCardWithTitle:(NSString *)title valueLabel:(UILabel *)valueLabel accessory:(UIView *)accessory
+{
+    UILabel *titleLabel = [[UILabel alloc] init];
+    titleLabel.text = title;
+    titleLabel.font = [UIFont boldSystemFontOfSize:14];
+    titleLabel.textColor = [[UIColor whiteColor] colorWithAlphaComponent:0.85];
+
+    UIStackView *textColumn = [[UIStackView alloc] initWithArrangedSubviews:@[titleLabel, valueLabel]];
+    textColumn.axis = UILayoutConstraintAxisVertical;
+    textColumn.spacing = 2;
+
+    UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[textColumn, accessory]];
+    row.axis = UILayoutConstraintAxisHorizontal;
+    row.alignment = UIStackViewAlignmentCenter;
+    row.layoutMarginsRelativeArrangement = YES;
+    row.layoutMargins = UIEdgeInsetsMake(10, 12, 10, 12);
+    row.backgroundColor = [[UIColor whiteColor] colorWithAlphaComponent:0.12];
+    row.layer.cornerRadius = 12;
+    return row;
+}
+
+#pragma mark - Inline stats data
+
+- (NSMutableDictionary *)statsDictionary
+{
+    NSDictionary *disk = [NSDictionary dictionaryWithContentsOfFile:JBROOT_PATH_NSSTRING(STATS_PATH)];
+    return disk ? [disk mutableCopy] : [NSMutableDictionary dictionary];
+}
+
+- (void)refreshStats
+{
+    NSDictionary *stats = [self statsDictionary];
+    uint64_t day = [[stats objectForKey:@"dayBytes"] unsignedLongLongValue];
+    uint64_t month = [[stats objectForKey:@"monthBytes"] unsignedLongLongValue];
+    _todayValueLabel.text = TSFormattedBytes(day);
+    _monthValueLabel.text = TSFormattedBytes(month);
+
+    [self loadUserDefaults:NO];
+    double monthQuotaMB = TSParseQuotaMB(_quotaField.text);
+    if (monthQuotaMB < 0) monthQuotaMB = [[_userDefaults objectForKey:HUDUserDefaultsKeyCellularQuotaMB] doubleValue];
+    [self updateQuotaStatus:_quotaStatusLabel enabled:_quotaSwitch.isOn quotaMB:monthQuotaMB usedBytes:month triggered:[[stats objectForKey:@"quotaTriggered"] boolValue]];
+
+    double dailyQuotaMB = TSParseQuotaMB(_dailyQuotaField.text);
+    if (dailyQuotaMB < 0) dailyQuotaMB = [[_userDefaults objectForKey:HUDUserDefaultsKeyDailyQuotaMB] doubleValue];
+    [self updateQuotaStatus:_dailyQuotaStatusLabel enabled:_dailyQuotaSwitch.isOn quotaMB:dailyQuotaMB usedBytes:day triggered:[[stats objectForKey:@"dailyQuotaTriggered"] boolValue]];
+}
+
+- (void)updateQuotaStatus:(UILabel *)label enabled:(BOOL)enabled quotaMB:(double)quotaMB usedBytes:(uint64_t)used triggered:(BOOL)triggered
+{
+    if (!enabled || quotaMB <= 0) {
+        label.text = NSLocalizedString(@"Limit is off.", nil);
+        return;
+    }
+    uint64_t limitBytes = (uint64_t)(quotaMB * (1ULL << 20));
+    NSString *usedStr = TSFormattedBytes(used);
+    NSString *limitStr = TSFormattedBytes(limitBytes);
+    if (triggered) {
+        label.text = [NSString stringWithFormat:NSLocalizedString(@"Used %@ of %@. Limit reached — cellular data was turned off. Turn it back on in Settings > Cellular.", nil), usedStr, limitStr];
+    } else if (used >= limitBytes) {
+        label.text = [NSString stringWithFormat:NSLocalizedString(@"Used %@ of %@. Over limit — cellular data will be turned off while the HUD is running.", nil), usedStr, limitStr];
+    } else {
+        NSString *left = TSFormattedBytes(limitBytes - used);
+        label.text = [NSString stringWithFormat:NSLocalizedString(@"Used %@ of %@ · %@ left", nil), usedStr, limitStr, left];
+    }
+}
+
+#pragma mark - Usage chips
+
+static NSArray<HUDUserDefaultsKey> *TSUsageChipKeys(void)
+{
+    static NSArray<HUDUserDefaultsKey> *keys = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        keys = @[
+            HUDUserDefaultsKeyUsageShowToday,
+            HUDUserDefaultsKeyUsageShowTodayRemaining,
+            HUDUserDefaultsKeyUsageShowMonth,
+            HUDUserDefaultsKeyUsageShowMonthRemaining,
+        ];
+    });
+    return keys;
+}
+
+- (UIButton *)usageChipButtonWithTitle:(NSString *)title tag:(NSInteger)tag
+{
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setTitle:title forState:UIControlStateNormal];
+    [button.titleLabel setFont:[UIFont boldSystemFontOfSize:11.0]];
+    [button.titleLabel setAdjustsFontSizeToFitWidth:YES];
+    [button.titleLabel setMinimumScaleFactor:0.7];
+    button.tag = tag;
+    button.layer.cornerRadius = 9;
+    button.layer.borderWidth = 1;
+    [button addTarget:self action:@selector(tapUsageChip:) forControlEvents:UIControlEventTouchUpInside];
+    [button setTranslatesAutoresizingMaskIntoConstraints:NO];
+    [[button.heightAnchor constraintEqualToConstant:30] setActive:YES];
+    return button;
+}
+
+- (BOOL)usageChipValueForKey:(HUDUserDefaultsKey)key
+{
+    [self loadUserDefaults:NO];
+    NSNumber *value = [_userDefaults objectForKey:key];
+    return value != nil ? [value boolValue] : (key == HUDUserDefaultsKeyUsageShowToday || key == HUDUserDefaultsKeyUsageShowMonth);
+}
+
+- (void)reloadUsageChipState
+{
+    NSArray<HUDUserDefaultsKey> *keys = TSUsageChipKeys();
+    for (UIButton *button in _usageChips) {
+        NSUInteger index = (NSUInteger)button.tag;
+        if (index >= keys.count) continue;
+        BOOL on = [self usageChipValueForKey:keys[index]];
+        UIColor *accent = [UIColor whiteColor];
+        button.backgroundColor = on ? [accent colorWithAlphaComponent:0.30] : [UIColor clearColor];
+        button.layer.borderColor = [accent colorWithAlphaComponent:(on ? 0.60 : 0.28)].CGColor;
+        [button setTitleColor:[accent colorWithAlphaComponent:(on ? 1.0 : 0.62)] forState:UIControlStateNormal];
+    }
+}
+
+- (void)tapUsageChip:(UIButton *)sender
+{
+    NSUInteger index = (NSUInteger)sender.tag;
+    NSArray<HUDUserDefaultsKey> *keys = TSUsageChipKeys();
+    if (index >= keys.count) return;
+    BOOL on = [self usageChipValueForKey:keys[index]];
+    [self loadUserDefaults:NO];
+    [_userDefaults setObject:@(!on) forKey:keys[index]];
+    [self saveUserDefaults];
+    [self reloadUsageChipState];
+}
+
+#pragma mark - Stats
+
+- (void)loadQuotaSettings
+{
+    [self loadUserDefaults:YES];
+    _quotaSwitch.on = [[_userDefaults objectForKey:HUDUserDefaultsKeyCellularQuotaEnabled] boolValue];
+    double quotaMB = [[_userDefaults objectForKey:HUDUserDefaultsKeyCellularQuotaMB] doubleValue];
+    _quotaField.text = quotaMB > 0 ? TSFormatQuotaMB(quotaMB) : @"";
+    _dailyQuotaSwitch.on = [[_userDefaults objectForKey:HUDUserDefaultsKeyDailyQuotaEnabled] boolValue];
+    double dailyMB = [[_userDefaults objectForKey:HUDUserDefaultsKeyDailyQuotaMB] doubleValue];
+    _dailyQuotaField.text = dailyMB > 0 ? TSFormatQuotaMB(dailyMB) : @"";
+}
+
+- (void)saveQuotaSettings
+{
+    double quotaMB = TSParseQuotaMB(_quotaField.text);
+    if (quotaMB < 0) {
+        if ([_quotaField.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]].length == 0) quotaMB = 0;
+        else return; /* invalid format: silently ignore */
+    }
+    [self loadUserDefaults:NO];
+    [_userDefaults setObject:@(_quotaSwitch.isOn) forKey:HUDUserDefaultsKeyCellularQuotaEnabled];
+    [_userDefaults setObject:@(quotaMB) forKey:HUDUserDefaultsKeyCellularQuotaMB];
+    [self saveUserDefaults];
+    _quotaField.text = quotaMB > 0 ? TSFormatQuotaMB(quotaMB) : @"";
+}
+
+- (void)saveDailyQuotaSettings
+{
+    double quotaMB = TSParseQuotaMB(_dailyQuotaField.text);
+    if (quotaMB < 0) {
+        if ([_dailyQuotaField.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]].length == 0) quotaMB = 0;
+        else return; /* invalid format: silently ignore */
+    }
+    [self loadUserDefaults:NO];
+    [_userDefaults setObject:@(_dailyQuotaSwitch.isOn) forKey:HUDUserDefaultsKeyDailyQuotaEnabled];
+    [_userDefaults setObject:@(quotaMB) forKey:HUDUserDefaultsKeyDailyQuotaMB];
+    [self saveUserDefaults];
+    _dailyQuotaField.text = quotaMB > 0 ? TSFormatQuotaMB(quotaMB) : @"";
+}
+
+#pragma mark - Inline stats actions
+
+- (void)dismissKeyboard
+{
+    [self.view endEditing:YES];
+}
+
+#pragma mark - Keyboard avoidance
+
+- (void)keyboardFrameWillChange:(NSNotification *)notification
+{
+    if (!_statsScrollView) return;
+
+    NSDictionary *info = notification.userInfo;
+    CGRect keyboardFrame = [info[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+    /* Keyboard frame arrives in screen coordinates, which match this full-screen window. */
+    CGRect scrollFrameInWindow = [_statsScrollView convertRect:_statsScrollView.bounds toView:nil];
+    CGFloat overlap = MAX(0.0, CGRectGetMaxY(scrollFrameInWindow) - CGRectGetMinY(keyboardFrame));
+    CGFloat bottomInset = overlap > 0.0 ? overlap + 12.0 : 0.0;
+
+    UIEdgeInsets insets = UIEdgeInsetsMake(0, 0, bottomInset, 0);
+    _statsScrollView.contentInset = insets;
+    _statsScrollView.verticalScrollIndicatorInsets = insets;
+
+    UITextField *activeField = nil;
+    if ([_quotaField isFirstResponder]) activeField = _quotaField;
+    else if ([_dailyQuotaField isFirstResponder]) activeField = _dailyQuotaField;
+
+    if (activeField) {
+        CGRect rect = [activeField convertRect:activeField.bounds toView:_statsScrollView];
+        rect = CGRectInset(rect, 0, -12.0);
+        [_statsScrollView scrollRectToVisible:rect animated:YES];
+    } else if (bottomInset <= 0.0) {
+        [_statsScrollView setContentOffset:CGPointZero animated:YES];
+    }
+}
+
+- (void)quotaSwitchChanged
+{
+    [self saveQuotaSettings];
+    [self refreshStats];
+}
+
+- (void)dailyQuotaSwitchChanged
+{
+    [self saveDailyQuotaSettings];
+    [self refreshStats];
+}
+
+- (void)tapSaveQuota
+{
+    [self dismissKeyboard];
+    [self saveQuotaSettings];
+    [self refreshStats];
+}
+
+- (void)tapSaveDailyQuota
+{
+    [self dismissKeyboard];
+    [self saveDailyQuotaSettings];
+    [self refreshStats];
+}
+
+- (void)tapResetToday
+{
+    [self confirmResetWithTitle:NSLocalizedString(@"Reset Today's Usage?", nil) month:NO];
+}
+
+- (void)tapResetMonth
+{
+    [self confirmResetWithTitle:NSLocalizedString(@"Reset This Month's Usage?", nil) month:YES];
+}
+
+- (void)confirmResetWithTitle:(NSString *)title month:(BOOL)month
+{
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:NSLocalizedString(@"This cannot be undone.", nil) preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"Cancel", nil) style:UIAlertActionStyleCancel handler:nil]];
+    __weak typeof(self) weakSelf = self;
+    [alert addAction:[UIAlertAction actionWithTitle:NSLocalizedString(@"Reset", nil) style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        __strong typeof(weakSelf) strongSelf = weakSelf;
+        NSMutableDictionary *stats = [strongSelf statsDictionary];
+        if (month) {
+            [stats setObject:@0 forKey:@"monthBytes"];
+            [stats setObject:@NO forKey:@"quotaTriggered"];
+        } else {
+            [stats setObject:@0 forKey:@"dayBytes"];
+            [stats setObject:@NO forKey:@"dailyQuotaTriggered"];
+        }
+        [stats writeToFile:JBROOT_PATH_NSSTRING(STATS_PATH) atomically:YES];
+        notify_post(NOTIFY_RELOAD_STATS);
+        [strongSelf refreshStats];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
 @end
